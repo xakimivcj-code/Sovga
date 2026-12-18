@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Onajon uchun</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0a0514;overflow:hidden;font-family:Georgia,"Times New Roman",serif;color:#fff;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;left:0;top:0;width:100%;height:100%}
+#intro{position:fixed;left:0;top:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(circle at 50% 40%,#4a0f2f,#0a0514 70%);z-index:5;transition:opacity 1.2s}
+#intro h1{font-size:34px;margin:0 20px 10px;color:#ffc2dc;text-shadow:0 0 20px #ff4d94}
+#intro p{margin:0 20px 30px;opacity:.85;font-size:18px}
+#gift{font-size:90px;cursor:pointer;animation:jump 1s infinite;user-select:none}
+#btn{margin-top:24px;padding:14px 34px;font-size:18px;border:0;border-radius:30px;background:linear-gradient(135deg,#ff4d94,#ffb36b);color:#fff;box-shadow:0 0 25px #ff4d94;cursor:pointer}
+@keyframes jump{0%,100%{transform:translateY(0) rotate(-5deg)}50%{transform:translateY(-18px) rotate(5deg)}}
+#msg{position:fixed;left:0;right:0;bottom:7%;text-align:center;padding:0 20px;pointer-events:none;z-index:3}
+#name{font-size:46px;color:#ffc2dc;text-shadow:0 0 25px #ff4d94;opacity:0;transition:opacity 2s}
+#text{margin-top:12px;font-size:22px;min-height:60px;opacity:0;transition:opacity 1s}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="intro">
+  <h1>Onajon,</h1>
+  <p>siz uchun kichik bir sovg'am bor...</p>
+  <div id="gift">&#127873;</div>
+  <button id="btn">Ochish &#10084;</button>
+</div>
+
+<div id="msg"><div id="name">Onajon &#10084;</div><div id="text"></div></div>
+
+<script>
+(function () {
+  var LINES = [
+    "Siz mening dunyodagi eng aziz insonimsiz \u2764\uFE0F",
+    "Duolaringiz bilan yashayman \uD83E\uDD32",
+    "Sizga ming-ming rahmat, onajon! \uD83C\uDF37",
+    "Doim sog' va baxtli bo'ling \uD83D\uDC90",
+    "Sizni juda yaxshi ko'raman! \uD83D\uDC96"
+  ];
+
+  var cv = document.getElementById("c");
+  var ctx = cv.getContext("2d");
+  var W = 0, H = 0, started = false;
+
+  function resize() {
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = W; cv.height = H;
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  var stars = [], i;
+  for (i = 0; i < 100; i++) {
+    stars.push({ x: Math.random(), y: Math.random(), r: Math.random() * 1.6 + 0.3, t: Math.random() * 6 });
+  }
+
+  function heartPoint(t) {
+    return {
+      x: 16 * Math.pow(Math.sin(t), 3),
+      y: -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))
+    };
+  }
+
+  var parts = [];
+  for (i = 0; i < 1800; i++) {
+    var t = Math.random() * Math.PI * 2;
+    var k = i < 700 ? 1 : Math.sqrt(Math.random());
+    var p = heartPoint(t);
+    parts.push({
+      x: Math.random() * 1000, y: Math.random() * 1000, vx: 0, vy: 0,
+      hx: p.x * k, hy: p.y * k,
+      s: Math.random() * 2 + 1.2,
+      hue: 335 + Math.random() * 40,
+      ph: Math.random() * 6
+    });
+  }
+
+  var falling = [];
+  function spawnFalling() {
+    falling.push({ x: Math.random() * W, y: -20, v: 0.6 + Math.random() * 1.4, s: 10 + Math.random() * 16, a: 0.3 + Math.random() * 0.5, w: Math.random() * 6 });
+  }
+
+  var sparks = [];
+  function burst(x, y) {
+    for (var n = 0; n < 36; n++) {
+      var a = Math.random() * 6.283, sp = 1 + Math.random() * 4;
+      sparks.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, l: 1, h: 330 + Math.random() * 50 });
+    }
+  }
+
+  var pointer = null;
+  function onMove(e) {
+    var pt = e.touches ? e.touches[0] : e;
+    pointer = { x: pt.clientX, y: pt.clientY };
+  }
+  window.addEventListener("mousemove", onMove);
+  window.addEventListener("touchmove", onMove);
+  window.addEventListener("touchend", function () { pointer = null; });
+  window.addEventListener("click", function (e) { if (started) burst(e.clientX, e.clientY); });
+  window.addEventListener("touchstart", function (e) { if (started) { var pt = e.touches[0]; burst(pt.clientX, pt.clientY); } });
+
+  var time = 0, formed = 0;
+  function frame() {
+    time += 0.016;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "rgba(10,5,20,0.28)";
+    ctx.fillRect(0, 0, W, H);
+
+    for (var s = 0; s < stars.length; s++) {
+      var st = stars[s];
+      ctx.globalAlpha = 0.3 + 0.7 * Math.abs(Math.sin(time + st.t));
+      ctx.fillStyle = "#fff";
+      ctx.beginPath(); ctx.arc(st.x * W, st.y * H, st.r, 0, 6.283); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    if (started) {
+      if (Math.random() < 0.08) spawnFalling();
+      ctx.font = "20px sans-serif";
+      for (var f = falling.length - 1; f >= 0; f--) {
+        var h = falling[f];
+        h.y += h.v; h.x += Math.sin(time * 2 + h.w) * 0.6;
+        if (h.y > H + 30) { falling.splice(f, 1); continue; }
+        ctx.globalAlpha = h.a;
+        ctx.fillStyle = "#ff7fb0";
+        ctx.font = h.s + "px sans-serif";
+        ctx.fillText("\u2764", h.x, h.y);
+      }
+      ctx.globalAlpha = 1;
+
+      var beat = 1 + 0.06 * Math.pow(Math.sin(time * 3), 8) * 3 + 0.02 * Math.sin(time * 2);
+      var sc = Math.min(W, H * 0.9) / 38 * beat;
+      var cx = W / 2, cy = H * 0.38;
+      formed = Math.min(1, formed + 0.004);
+      ctx.globalCompositeOperation = "lighter";
+      for (var q = 0; q < parts.length; q++) {
+        var pr = parts[q];
+        var tx = cx + pr.hx * sc, ty = cy + pr.hy * sc;
+        pr.vx += (tx - pr.x) * (0.004 + 0.02 * formed);
+        pr.vy += (ty - pr.y) * (0.004 + 0.02 * formed);
+        if (pointer) {
+          var dx = pr.x - pointer.x, dy = pr.y - pointer.y, d = Math.sqrt(dx * dx + dy * dy);
+          if (d < 90 && d > 0) { pr.vx += dx / d * 2.5; pr.vy += dy / d * 2.5; }
+        }
+        pr.vx *= 0.9; pr.vy *= 0.9;
+        pr.x += pr.vx; pr.y += pr.vy;
+        ctx.fillStyle = "hsla(" + pr.hue + ",95%,62%," + (0.55 + 0.4 * Math.sin(time * 3 + pr.ph)) + ")";
+        ctx.fillRect(pr.x, pr.y, pr.s, pr.s);
+      }
+
+      for (var b = sparks.length - 1; b >= 0; b--) {
+        var sp = sparks[b];
+        sp.x += sp.vx; sp.y += sp.vy; sp.vy += 0.06; sp.l -= 0.016;
+        if (sp.l <= 0) { sparks.splice(b, 1); continue; }
+        ctx.fillStyle = "hsla(" + sp.h + ",95%,65%," + sp.l + ")";
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, 2.5, 0, 6.283); ctx.fill();
+      }
+    }
+    window.requestAnimationFrame(frame);
+  }
+  frame();
+
+  var textEl = document.getElementById("text");
+  var nameEl = document.getElementById("name");
+  var li = 0;
+  function showNext() {
+    var line = LINES[li % LINES.length]; li++;
+    textEl.style.opacity = 0;
+    setTimeout(function () {
+      textEl.textContent = line;
+      textEl.style.opacity = 1;
+    }, 600);
+    setTimeout(showNext, 3600);
+  }
+
+  function start() {
+    if (started) return;
+    started = true;
+    var intro = document.getElementById("intro");
+    intro.style.opacity = 0;
+    setTimeout(function () { intro.style.display = "none"; }, 1300);
+    nameEl.style.opacity = 1;
+    showNext();
+    setInterval(function () { burst(Math.random() * W, Math.random() * H * 0.5); }, 1600);
+  }
+  document.getElementById("btn").addEventListener("click", function (e) { e.stopPropagation(); start(); });
+  document.getElementById("gift").addEventListener("click", function (e) { e.stopPropagation(); start(); });
+})();
+</script>
+</body>
+</html>
